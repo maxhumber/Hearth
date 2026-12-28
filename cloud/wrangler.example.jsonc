@@ -1,0 +1,6 @@
+{
+  "name": "hearth",
+  "main": "index.js",
+  "compatibility_date": "2026-06-01",
+  "d1_databases": [{ "binding": "DB", "database_name": "hearth-db" }]
+}

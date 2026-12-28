@@ -1,0 +1,25 @@
+# Secrets / local configuration
+config.env
+*.local.env
+.env
+.dev.vars*
+!.dev.vars.example
+.wrangler/
+cloud/wrangler.jsonc
+
+# Runtime caches, scratch files & generated images
+cache/
+out/
+previews/
+tmp/
+*.ics
+*.json
+
+# Keep repo preview.png and kindle/icons/*.png, ignore scratch PNGs
+*.png
+!preview.png
+!kindle/icons/*.png
+
+# macOS / editor noise
+.DS_Store
+.vscode/
