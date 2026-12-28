@@ -89,7 +89,23 @@ fetch_calendars() {
   )
 }
 
+ensure_wifi() {
+  command -v lipc-get-prop >/dev/null 2>&1 || return 0
+  [ "$(lipc-get-prop -s com.lab126.wifid cmState 2>/dev/null)" = "CONNECTED" ] && return 0
+  lipc-set-prop -i com.lab126.cmd wirelessEnable 1 >/dev/null 2>&1 || true
+  lipc-set-prop -i com.lab126.wifid enable 1 >/dev/null 2>&1 || true
+  lipc-set-prop -s com.lab126.cmd ensureConnection wifi >/dev/null 2>&1 || true
+  i=0
+  while [ "${i}" -lt 20 ]; do
+    [ "$(lipc-get-prop -s com.lab126.wifid cmState 2>/dev/null)" = "CONNECTED" ] && return 0
+    sleep 1
+    i=$((i + 1))
+  done
+  return 1
+}
+
 fetch_all() {
+  ensure_wifi || return 1
   TZ_ENC="$(printf '%s' "${TIMEZONE}" | sed 's|/|%2F|g')"
   WEATHER_URL="https://api.open-meteo.com/v1/forecast?latitude=${LATITUDE}&longitude=${LONGITUDE}&current=temperature_2m,apparent_temperature,weather_code,precipitation,uv_index,is_day&hourly=weather_code,precipitation_probability,precipitation,snowfall,wind_gusts_10m,temperature_2m&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&temperature_unit=${TEMP_UNIT}&timezone=${TZ_ENC}&forecast_days=2"
   AQI_URL="https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${LATITUDE}&longitude=${LONGITUDE}&current=us_aqi"
@@ -145,6 +161,15 @@ restore_kindle() {
   start lab126_gui >/dev/null 2>&1 || true
   start pillow >/dev/null 2>&1 || true
   start framework >/dev/null 2>&1 || true
+  i=0
+  while [ "${i}" -lt 30 ]; do
+    lipc-set-prop -s com.lab126.appmgrd start app://com.lab126.booklet.home >/dev/null 2>&1 || true
+    case "$(lipc-get-prop -s com.lab126.appmgrd activeApp 2>/dev/null)" in
+      com.lab126.booklet.home|com.lab126.KPPMainApp) break ;;
+    esac
+    sleep 1
+    i=$((i + 1))
+  done
   kill_pid "${TOUCH_PID_FILE}" -9
 }
 
