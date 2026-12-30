@@ -28,7 +28,6 @@ os.execute("mkdir -p " .. TEMP_DIR)
 -- Single typography & row-rhythm scale knob (override via TEXT_SCALE in config.env).
 local TEXT_SCALE = tonumber(os.getenv("TEXT_SCALE")) or 1.0
 local function px(n) return math.floor(n * TEXT_SCALE + 0.5) end
-local function chars(n) return math.max(8, math.floor(n / TEXT_SCALE + 0.5)) end
 
 -- System & file helpers
 local function shell_quote(text)
@@ -90,17 +89,26 @@ local function load_lists(now)
 end
 
 -- Text formatting
--- UTF-8 character-safe truncation (Lua 5.1 has no utf8 library).
-local function truncate(text, max_chars)
-  if not text or max_chars <= 0 then return "" end
-  local pos, count, length, cut_at = 1, 0, #text, 0
+-- Approximate Amazon Ember advance width as a fraction of font px size.
+local function char_width(ch)
+  if ch:match("^[ilI1tfjr.,:;'|!()%s]$") then return 0.28 end
+  if ch:match("^[mwMW@%%]$") then return 0.72 end
+  if ch:match("^[A-Z]$") then return 0.58 end
+  return 0.48
+end
+
+-- UTF-8 safe width-based truncation (Lua 5.1 has no utf8 library).
+local function truncate(text, size, max_width)
+  if not text or max_width <= 0 then return "" end
+  local pos, length, width, cut_at = 1, #text, 0, 0
+  local ellipsis_limit = max_width - size * 0.7
   while pos <= length do
     local byte = text:byte(pos)
     local step = byte >= 240 and 4 or (byte >= 224 and 3 or (byte >= 192 and 2 or 1))
-    count = count + 1
-    if count == max_chars - 1 then
+    width = width + char_width(text:sub(pos, pos + step - 1)) * size
+    if width <= ellipsis_limit then
       cut_at = pos + step - 1
-    elseif count > max_chars then
+    elseif width > max_width then
       return text:sub(1, cut_at):gsub("%s+$", "") .. "…"
     end
     pos = pos + step
@@ -260,13 +268,11 @@ local function event_columns(event)
   local owner_w = #event.owner == 0 and 0 or base_owner_w
   if #event.owner > 7 then
     local width = measure_text_width(FONT.regular, px(28), event.owner, #event.owner * px(16))
-    owner_w = math.max(owner_w, math.min(width + 8, px(320)))
+    owner_w = math.max(owner_w, math.min(width * 1.2, px(320)))
   end
   local owner_x = MARGIN + LEFT_W - owner_w
-  local title_w = owner_x - title_x - (owner_w > 0 and 8 or 0)
-  local base_title_w = MARGIN + LEFT_W - base_owner_w - title_x - 8
-  local scale = math.max(0.4, title_w / base_title_w)
-  return time_w, title_x, title_w, owner_x, owner_w, scale
+  local title_w = owner_x - title_x - (owner_w > 0 and 16 or 0)
+  return time_w, title_x, title_w, owner_x, owner_w
 end
 
 local function join_all_day(groups, event)
@@ -274,11 +280,9 @@ local function join_all_day(groups, event)
   local group_key = event.day_key .. ":" .. table.concat(event.owners, "\t")
   local row = groups[group_key]
   if row then
-    local _, _, title_w, _, _, scale = event_columns(event)
+    local _, _, title_w = event_columns(event)
     local combined = row.summary .. ", " .. event.summary
-    local fits_chars = truncate(combined, chars(30 * scale)) == combined
-    local width = measure_text_width(FONT.bold, px(36), combined, #combined * px(22))
-    if fits_chars and width <= title_w then
+    if truncate(combined, px(36), title_w) == combined then
       row.summary = combined
       row.count = (row.count or 1) + 1
       return true
@@ -330,13 +334,13 @@ local function event_height(event)
 end
 
 local function draw_event(event, y)
-  local time_w, title_x, title_w, owner_x, owner_w, scale = event_columns(event)
-  local owner_label = truncate(event.owner, chars(19))
+  local time_w, title_x, title_w, owner_x, owner_w = event_columns(event)
+  local owner_label = owner_w > 0 and truncate(event.owner, px(28), owner_w) or ""
   draw_text(FONT.regular, px(28), format_event_time(event), MARGIN, y + 5, time_w, px(40), INK.muted)
-  draw_text(FONT.bold, px(36), truncate(event.summary, chars(30 * scale)), title_x, y, title_w, px(56))
+  draw_text(FONT.bold, px(36), truncate(event.summary, px(36), title_w), title_x, y, title_w, px(56))
   draw_text(FONT.regular, px(28), owner_label, owner_x, y + 5, owner_w, px(40), INK.subtle)
   if has_location(event) then
-    draw_text(FONT.regular, px(28), truncate(event.location, chars(38 * scale)), title_x, y + px(40), title_w, px(40), INK.muted)
+    draw_text(FONT.regular, px(28), truncate(event.location, px(28), title_w), title_x, y + px(40), title_w, px(40), INK.muted)
   end
   return y + event_height(event)
 end
@@ -408,13 +412,14 @@ local function draw_weather(col_x, y, summary)
   draw_image(ICON_DIR .. "/weather_" .. summary.icon .. ".png", temp_x - 112, y + 5)
   local visual_bottom = y + px(120)
   y = y + px(132)
-  if summary.alert then
-    draw_text(FONT.medium, px(22), summary.alert, col_x, y, RIGHT_W, px(40), INK.muted)
-    visual_bottom = y + px(24)
-    y = y + px(40)
+  local note = summary.callout or summary.alert
+  if summary.callout and summary.alert then
+    local combined = summary.callout .. " · " .. summary.alert
+    if truncate(combined, px(22), RIGHT_W) == combined then note = combined
+    else draw_text(FONT.medium, px(22), summary.alert, col_x, y, RIGHT_W, px(40), INK.muted); y = y + px(40) end
   end
-  if summary.callout then
-    draw_text(FONT.medium, px(22), summary.callout, col_x, y, RIGHT_W, px(40), INK.muted)
+  if note then
+    draw_text(FONT.medium, px(22), truncate(note, px(22), RIGHT_W), col_x, y, RIGHT_W, px(40), INK.muted)
     visual_bottom = y + px(24)
     y = y + px(56)
     if #summary.bars > 0 then
@@ -442,15 +447,16 @@ local function draw_list(col_x, y, list, bottom)
   y = y + LIST_PAD
   draw_rect(0, y, WIDTH - SPLIT_X, 2, INK.rule)
   y = y + 2 + LIST_PAD
-  draw_text(FONT.bold, px(22), truncate(list.title:upper(), chars(36)), col_x, y, RIGHT_W, px(32), INK.muted)
+  draw_text(FONT.bold, px(22), truncate(list.title:upper(), px(22), RIGHT_W), col_x, y, RIGHT_W, px(32), INK.muted)
   y = y + px(48)
   local icon_offset = math.floor((px(36) - 28) / 2 + 4)
+  local item_w = RIGHT_W - 44
   for index = 1, shown do
     local item = items[index]
     draw_image(ICON_DIR .. (item.done and "/checkbox_done.png" or "/checkbox.png"), col_x, y + icon_offset)
     draw_text(
-      FONT.medium, px(36), truncate(item.title, chars(22)),
-      col_x + 44, y, RIGHT_W - 48, px(56), item.done and INK.muted or nil
+      FONT.medium, px(36), truncate(item.title, px(36), item_w),
+      col_x + 44, y, item_w, px(56), item.done and INK.muted or nil
     )
     y = y + row_h
   end
