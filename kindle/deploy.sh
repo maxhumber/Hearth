@@ -19,8 +19,8 @@ trap 'rm -f "${STAGE_TAR}"' EXIT
 
 COPYFILE_DISABLE=1 tar chzf "${STAGE_TAR}" -C "${ROOT_DIR}" \
   --exclude='kindle/deploy.sh' \
-  --exclude='kindle/gallery.lua' \
   --exclude='kindle/preview.sh' \
+  --exclude='kindle/sample' \
   --exclude=zoneinfo/posix --exclude=zoneinfo/right \
   kindle config.env -C /usr/share zoneinfo
 

@@ -1,0 +1,18 @@
+"sample"
+@ToDo	To Do
+ToDo	Drop off library books
+ToDo	done:1810821600	Pick up dry cleaning
+ToDo	Water plants
+@Groceries	Groceries
+Groceries	Milk
+Groceries	Sourdough bread
+Groceries	Apples
+Groceries	done:1810821600	Olive oil
+Groceries	Eggs
+Groceries	Lemons
+Groceries	Spinach
+Groceries	Coffee beans
+Groceries	Yogurt
+Groceries	Brown rice
+Groceries	Butter
+Groceries	Ginger

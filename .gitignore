@@ -10,10 +10,10 @@ cloud/wrangler.jsonc
 # Runtime caches, scratch files & generated images
 cache/
 out/
-previews/
 tmp/
 *.ics
 *.json
+!kindle/sample/*
 
 # Keep repo preview.png and kindle/icons/*.png, ignore scratch PNGs
 *.png

@@ -1,5 +1,4 @@
-local base, preview = ...
-local BASE_DIR = base or "/mnt/us/hearth"
+local BASE_DIR = arg[1] or "/mnt/us/hearth"
 package.path = BASE_DIR .. "/kindle/?.lua;" .. package.path
 
 local cjson = require("cjson")
@@ -21,8 +20,9 @@ local FONT = {
 }
 local INK = { muted = "GRAY6", subtle = "GRAY7", rule = "#C4C4C4" }
 local FBINK = "/mnt/us/libkh/bin/fbink"
-local ICON_DIR, CACHE_DIR = BASE_DIR .. "/kindle/icons", BASE_DIR .. "/cache"
-local TEMP_DIR = preview and BASE_DIR or "/tmp/hearth"
+local ICON_DIR = BASE_DIR .. "/kindle/icons"
+local CACHE_DIR = os.getenv("HEARTH_CACHE") or (BASE_DIR .. "/cache")
+local TEMP_DIR = os.getenv("TMPDIR") or "/tmp/hearth"
 os.execute("mkdir -p " .. TEMP_DIR)
 
 -- Single typography & row-rhythm scale knob (override via TEXT_SCALE in config.env).
@@ -498,7 +498,7 @@ end
 
 -- Entry point
 local function main()
-  local now = preview and preview.now or os.time()
+  local now = tonumber(os.getenv("HEARTH_NOW")) or os.time()
   local today_key = os.date("%Y-%m-%d", now)
   local local_time = os.date("*t", now)
   local tomorrow_ts = os.time({
@@ -511,7 +511,7 @@ local function main()
   local weather_data = read_json(CACHE_DIR .. "/weather.json")
   local aqi_data = read_json(CACHE_DIR .. "/aqi.json")
   local summary = weather.summarize(weather_data, now, aqi_data)
-  local battery = preview and preview.battery or read_battery()
+  local battery = read_battery()
   local low_battery_pct = tonumber(os.getenv("LOW_BATT_PCT")) or 10
   -- Pass 1: Left column (x = 0 .. SPLIT_X-1)
   run_command(FBINK .. " -b -c >/dev/null 2>&1")
@@ -528,9 +528,11 @@ local function main()
   draw_updated(col_x, now, battery)
   local right_pass_path = TEMP_DIR .. "/pass_right.raw"
   capture_pass(right_pass_path)
-  local output_path = preview and preview.path or TEMP_DIR .. "/hearth_out.pgm"
+  local custom_out = os.getenv("HEARTH_OUT")
+  if custom_out == "" then custom_out = nil end
+  local output_path = custom_out or (TEMP_DIR .. "/hearth_out.pgm")
   compose_landscape(left_pass_path, right_pass_path, output_path, os.getenv("LANDSCAPE_SIDE"))
-  if preview then return end
+  if custom_out then return end
   run_command(string.format("%s -f -g file=%s -W GC16 >/dev/null 2>&1", FBINK, shell_quote(output_path)))
 end
 
