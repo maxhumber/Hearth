@@ -94,6 +94,7 @@ local function parse_rrule(text)
     if key and value then rule[key:upper()] = value end
   end
   rule.INTERVAL = math.max(1, tonumber(rule.INTERVAL) or 1)
+  if rule.FREQ == "DAILY" and rule.BYDAY and rule.INTERVAL == 1 then rule.FREQ = "WEEKLY" end
   if rule.COUNT then rule.COUNT = tonumber(rule.COUNT) end
   if rule.UNTIL then
     local until_time = parse_datetime(rule.UNTIL)
@@ -141,6 +142,7 @@ local function emit_if_in_window(out, event, event_ts, duration, window_start, w
   local local_time = os.date("*t", is_ongoing and end_ts or event_ts)
   out[#out + 1] = {
     ts = event_ts,
+    end_ts = end_ts,
     day_key = os.date("%Y-%m-%d", math.max(event_ts, window_start)),
     hour = local_time.hour,
     minute = local_time.min,
@@ -194,6 +196,8 @@ local function monthly_days(year, month, start, rule)
     end
   end
   table.sort(days)
+  local pos = tonumber(rule.BYSETPOS)
+  if pos then return { days[pos < 0 and #days + pos + 1 or pos] } end
   return days
 end
 
@@ -430,8 +434,11 @@ function M.window(now)
   return start_ts, end_ts
 end
 
+local PAST_EVENT_GRACE_SECONDS = 2700
+
 function M.load(cache_dir, now)
   local window_start, window_end = M.window(now)
+  local cutoff = now - PAST_EVENT_GRACE_SECONDS
   local events, missing = {}, {}
   local count = 0
   for line in (os.getenv("CALENDARS") or ""):gmatch("[^\r\n]+") do
@@ -441,7 +448,11 @@ function M.load(cache_dir, now)
       local path = cache_dir .. "/cal-" .. name .. ".ics"
       if M.has_file(path) then
         local parsed = M.parse_file(path, name, window_start, window_end)
-        for _, event in ipairs(parsed) do events[#events + 1] = event end
+        for _, event in ipairs(parsed) do
+          if event.all_day or event.end_ts == event.ts or event.end_ts > cutoff then
+            events[#events + 1] = event
+          end
+        end
       else
         missing[#missing + 1] = name
       end
