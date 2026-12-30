@@ -129,6 +129,7 @@ kill_pid() {
 }
 
 prepare_display() {
+  lipc-get-prop com.lab126.powerd flIntensity > "${TMP_DIR}/frontlight" 2>/dev/null || true
   lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1 || true
   if [ "${FRONTLIGHT_OFF}" = "1" ]; then
     lipc-set-prop com.lab126.powerd flIntensity 0 >/dev/null 2>&1 || true
@@ -155,10 +156,13 @@ start_touch() {
 
 restore_kindle() {
   kill_pid "${PID_FILE}" -9
+  pkill -9 -f kindle/render.lua >/dev/null 2>&1 || true
+  [ ! -s "${TMP_DIR}/frontlight" ] || lipc-set-prop com.lab126.powerd flIntensity "$(cat "${TMP_DIR}/frontlight")" >/dev/null 2>&1 || true
   /mnt/us/libkh/bin/fbink -c -m -q "Returning to Kindle..." >/dev/null 2>&1 || true
   lipc-set-prop com.lab126.powerd preventScreenSaver 0 >/dev/null 2>&1 || true
   start x >/dev/null 2>&1 || true
-  start lab126_gui >/dev/null 2>&1 || true
+  # Skips the boot progress bar, which blocks for 8 seconds.
+  start lab126_gui LANG_PICKER_SCREEN_SHOWN=1 >/dev/null 2>&1 || true
   start pillow >/dev/null 2>&1 || true
   start framework >/dev/null 2>&1 || true
   i=0

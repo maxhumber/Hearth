@@ -22,7 +22,7 @@ Requires a jailbroken Kindle with SSH enabled (verified on PW6; see [kindlemoddi
 2. `./kindle/deploy.sh`
 3. Open Hearth from the Kindle Library
 
-Tap to refresh, hold 2s to exit. Expect ~5–10 days per charge (frontlight off, low-battery indicator below 10%) and < 5 MB/day with gzip + ETag. Waste icons (`kindle/waste.lua`) and off-peak rates (`kindle/electricity.lua`) default to Toronto/Ontario.
+Tap to refresh, hold 5s to exit. Expect ~5–10 days per charge (frontlight off, low-battery indicator below 10%) and < 5 MB/day with gzip + ETag. Waste icons (`kindle/waste.lua`) and off-peak rates (`kindle/electricity.lua`) default to Toronto/Ontario.
 
 ## Cloud
 

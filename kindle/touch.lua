@@ -1,13 +1,13 @@
 -- Minimal Kindle touch listener (pure Lua 5.1, blocks on /dev/input/event1 at 0% CPU).
 --   Quick tap (any spot)   -> refresh Hearth immediately
---   Hold >= 2s (any spot)  -> exit back to Kindle Library
+--   Hold >= 5s (any spot)  -> exit back to Kindle Library
 local BASE_DIR = arg[1] or "/mnt/us/hearth"
 local TOUCH_DEVICE = arg[2] or "/dev/input/event1"
 local RUN_SCRIPT = BASE_DIR .. "/kindle/run.sh"
 local loop_pid = assert(tonumber(arg[3]))
 local EV_KEY = 1
 local BTN_TOUCH = 330
-local HOLD_SECONDS = 2.0
+local HOLD_SECONDS = 5.0
 local DEBOUNCE_SECONDS = 5
 
 local function read_u16(bytes, offset)
